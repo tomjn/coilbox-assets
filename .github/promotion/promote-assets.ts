@@ -288,8 +288,13 @@ function tierPathOnly(path: string): void {
   if (!isTierPath(path)) throw new Error(`Refusing to touch ${JSON.stringify(path)}: it is not a tier path.`);
 }
 
-/** The paths this run has committed, which are the ones a deploy has to carry
- *  before the published site can answer for them. */
+/** The paths the latest push carried, which are the ones its deploy has to
+ *  publish before the site can answer for them.
+ *
+ *  Only the latest push. A batch can hold a row whose bytes an earlier batch
+ *  already published, and that path is live before this push's deploy starts.
+ *  Waiting on it ended the wait at once on 5 December 2026, and 196 of 200
+ *  paths were then not served yet. */
 const committed = new Set<string>();
 
 const ports: PromotionPorts = {
@@ -317,6 +322,8 @@ const ports: PromotionPorts = {
   },
 
   publish: async (paths) => {
+    committed.clear();
+
     // A run that only removes files has nothing to add. Removals are already
     // staged by `remove`.
     if (paths.length > 0) await git("add", "--", ...paths);

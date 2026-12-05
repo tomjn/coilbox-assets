@@ -22,10 +22,10 @@ jobs:
         with:
           bun-version: 1.3.14
       - working-directory: .github/promotion
-        run: bun test
-      # No test imports the two scripts the schedule runs, so build them to
-      # catch a broken import before the schedule does.
+        run: bun install --frozen-lockfile
       - working-directory: .github/promotion
-        run: |
-          bun build promote-assets.ts --target=bun --outdir "$RUNNER_TEMP/build"
-          bun build cleanup-assets.ts --target=bun --outdir "$RUNNER_TEMP/build"
+        run: bun test
+      # Bun runs TypeScript without checking it, and no test imports the two
+      # scripts the schedule runs. The typecheck covers both.
+      - working-directory: .github/promotion
+        run: bun run typecheck

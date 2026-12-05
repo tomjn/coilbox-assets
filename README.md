@@ -2,7 +2,7 @@
 
 The durable asset tier for [coilbox-hub](https://github.com/tomjn/coilbox-hub). It holds images extracted from games and maps - minimaps, buildpics and unit renders - and publishes them through GitHub Pages at https://tomjn.github.io/coilbox-assets/.
 
-Automation writes to this repo. Do not add files by hand.
+Automation writes the assets in this repo. Do not add assets by hand.
 
 None of these images are original work by coilbox, and this repository is a mirror rather than a licensor. Read [NOTICE.md](NOTICE.md) before reusing anything, and for how to ask for a file to be taken down.
 
@@ -14,7 +14,7 @@ Every push to `main` deploys the whole repo with the workflow in `.github/workfl
 
 ## Promotion
 
-`.github/workflows/promote.yml` runs daily and is what puts assets here. It moves anything the hub approved more than a day ago out of the hub's staging area: it commits the objects here, waits until Pages is serving them, tells the hub the pictures moved, and only then asks the hub to delete the staged copies. The job itself lives in [coilbox-hub](https://github.com/tomjn/coilbox-hub) at `scripts/promote-assets.ts`, and this repo checks it out to run it.
+`.github/workflows/promote.yml` runs daily and is what puts assets here. It moves anything the hub approved more than a day ago out of the hub's staging area: it commits the objects here, waits until Pages is serving them, tells the hub the pictures moved, and only then asks the hub to delete the staged copies. The job's code is in `.github/promotion`, which Pages does not publish. Run its tests with `bun test` in that folder. Issue numbers in its comments are coilbox-hub issues.
 
 It needs two things set on this repository, and neither is optional:
 

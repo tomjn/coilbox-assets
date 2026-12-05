@@ -17,12 +17,14 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# Upload and deploy are separate jobs. In one job, deploy-pages asked for the
+# artifact well under a second after the upload finished, sometimes before
+# GitHub would list it, and failed with "Found 0 artifact(s)". On 5 December
+# 2026 that was 6 of 12 deploys. The job boundary gives the artifact time to
+# appear, and the deploy is tried once more if it still fails.
 jobs:
-  deploy:
+  upload:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/upload-pages-artifact@v5
@@ -33,5 +35,17 @@ jobs:
           # the root, .nojekyll included. .git and .github stay excluded either
           # way.
           include-hidden-files: true
+
+  deploy:
+    needs: upload
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5

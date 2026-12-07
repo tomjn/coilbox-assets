@@ -76,3 +76,51 @@ test("a deploy that fails ends the wait there, and the new paths are not served"
   expect(live).toEqual(["old"]);
   expect(world.sleeps).toEqual([100, 100]);
 });
+
+/** A site where each path starts answering at its own time. */
+function staggered(answersAt: Record<string, number>) {
+  let clock = 0;
+  const sleeps: number[] = [];
+  const served = async (path: string) => clock >= (answersAt[path] ?? Infinity);
+
+  return {
+    sleeps,
+    wait: {
+      landed: served,
+      served,
+      failed: async () => false,
+      sleep: async (ms: number) => {
+        sleeps.push(ms);
+        clock += ms;
+      },
+      now: () => clock,
+      timeoutMs: 1000,
+      pollMs: 100,
+    },
+  };
+}
+
+// The promotion run of 2026-12-07: the first path the run pushed answered, one
+// other of the 200 did not yet, and the run stopped 3 seconds before the Pages
+// deploy finished.
+test("asks again for a pushed path that answers later than the first", async () => {
+  const world = staggered({ first: 300, lagging: 500 });
+
+  const live = await servingAfterDeploy(
+    ["first", "lagging"],
+    new Set(["first", "lagging"]),
+    world.wait,
+  );
+
+  expect(live).toEqual(["first", "lagging"]);
+  expect(world.sleeps).toEqual([100, 100, 100, 100, 100]);
+});
+
+test("does not keep asking for a path this run did not push", async () => {
+  const world = staggered({ new: 300 });
+
+  const live = await servingAfterDeploy(["gone", "new"], new Set(["new"]), world.wait);
+
+  expect(live).toEqual(["new"]);
+  expect(world.sleeps).toEqual([100, 100, 100]);
+});

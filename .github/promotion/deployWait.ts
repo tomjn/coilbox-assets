@@ -20,10 +20,15 @@ export interface DeployWait {
  * Which of these paths the durable tier is serving, having waited for the
  * deploy that carries the ones this run committed.
  *
- * Pages swaps the whole site at once, so one new path going live means the
- * deploy landed. It has to be a path this run committed: a batch also carries
- * objects an earlier run published, and those answer before the deploy has
- * started. With nothing committed there is no deploy to wait for.
+ * One new path going live means the deploy has started to land. It has to be
+ * a path this run committed: a batch also carries objects an earlier run
+ * published, and those answer before the deploy has started. With nothing
+ * committed there is no deploy to wait for.
+ *
+ * Other new paths can still miss for a few seconds after that, as on
+ * 2026-12-07, so one this run committed that does not answer is asked again
+ * until the same deadline. A path it did not commit is asked once, because no
+ * deploy is coming that would change its answer.
  *
  * A deploy that fails ends the wait there and then, rather than at the
  * timeout. The paths are then reported as not served, which is the truth.
@@ -34,9 +39,9 @@ export async function servingAfterDeploy(
   wait: DeployWait,
 ): Promise<string[]> {
   const awaited = paths.find((path) => committed.has(path));
+  const deadline = wait.now() + wait.timeoutMs;
 
   if (awaited !== undefined) {
-    const deadline = wait.now() + wait.timeoutMs;
     while (!(await wait.landed(awaited)) && wait.now() < deadline) {
       if (await wait.failed()) break;
       await wait.sleep(wait.pollMs);
@@ -44,9 +49,16 @@ export async function servingAfterDeploy(
   }
 
   // Confirm every one of them rather than inferring it.
-  const live: string[] = [];
-  for (const path of paths) {
-    if (await wait.served(path)) live.push(path);
+  const live = new Set<string>();
+  let unserved = paths;
+  for (;;) {
+    for (const path of unserved) {
+      if (await wait.served(path)) live.add(path);
+    }
+    unserved = unserved.filter((path) => !live.has(path));
+    if (!unserved.some((path) => committed.has(path))) break;
+    if (wait.now() >= deadline || (await wait.failed())) break;
+    await wait.sleep(wait.pollMs);
   }
-  return live;
+  return paths.filter((path) => live.has(path));
 }

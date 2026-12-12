@@ -157,11 +157,25 @@ export function assetObjectPath(
     return ["maps", ...variant, leaf].join("/");
   }
 
-  if (!SAFE_SEGMENT.test(identity.game)) return null;
+  const game = gameSegment(identity.game);
+  if (game === null) return null;
 
   if (identity.keyedOn === "faction") {
-    return ["factions", identity.game, ...variant, leaf].join("/");
+    return ["factions", game, ...variant, leaf].join("/");
   }
 
-  return ["units", identity.game, ...variant, leaf].join("/");
+  return ["units", game, ...variant, leaf].join("/");
+}
+
+/**
+ * A game's shortname is whatever its modinfo says, spaces included, so one
+ * that cannot be a segment as it stands is stored as `_` and its UTF-8 bytes in
+ * hex. A safe name never starts with `_`, so no two games share a folder. This
+ * has to match the hub's `AssetPath::gameSegment`, which picked the staging
+ * path the bytes were uploaded to.
+ */
+function gameSegment(game: string): string | null {
+  if (game === "") return null;
+  if (SAFE_SEGMENT.test(game)) return game;
+  return `_${Buffer.from(game, "utf8").toString("hex")}`;
 }
